@@ -1,0 +1,54 @@
+name: Unzip ld-step2 and Refresh Branch
+
+on:
+  push:
+    paths:
+      - 'ld-step2.zip'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  unzip-and-refresh:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Check if ld-step2.zip exists
+        id: check_zip
+        run: |
+          if [ -f "ld-step2.zip" ]; then
+            echo "exists=true" >> $GITHUB_OUTPUT
+          else
+            echo "ld-step2.zip not found. Skipping."
+            echo "exists=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Unzip, refresh branch, and push
+        if: steps.check_zip.outputs.exists == 'true'
+        run: |
+          # Unzip and overwrite existing files, then remove the zip
+          unzip -o ld-step2.zip
+          rm -f ld-step2.zip
+
+          # Configure Git identity
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@https://github.com"
+
+          # Get current branch name
+          BRANCH=${GITHUB_REF_NAME}
+
+          # Refresh branch (create orphan branch with clean history)
+          git checkout --orphan temp_refresh_branch
+          git add -A
+          git commit -m "chore: extract ld-step2.zip and refresh branch [skip ci]"
+
+          # Replace old branch and force push
+          git branch -D "$BRANCH"
+          git branch -m "$BRANCH"
+          git push --force origin "$BRANCH"
